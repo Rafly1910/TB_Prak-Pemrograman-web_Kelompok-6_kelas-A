@@ -3,6 +3,18 @@ import { prisma } from "@/lib/prisma";
 
 export type EventStatusKey = "UPCOMING" | "ONGOING" | "COMPLETED" | "CANCELLED";
 
+export const eventStatusKeys: EventStatusKey[] = [
+  "UPCOMING",
+  "ONGOING",
+  "COMPLETED",
+  "CANCELLED",
+];
+
+export type EventFilters = {
+  q?: string;
+  status?: EventStatusKey | "";
+};
+
 export type EventListItem = {
   id: string;
   slug: string;
@@ -19,14 +31,40 @@ export type EventListItem = {
   sisaKuota: number;
 };
 
+export function parseEventFilters(input: {
+  q?: string | string[];
+  status?: string | string[];
+}): EventFilters {
+  const q = typeof input.q === "string" ? input.q.trim() : "";
+  const rawStatus = typeof input.status === "string" ? input.status : "";
+  const status = eventStatusKeys.includes(rawStatus as EventStatusKey)
+    ? (rawStatus as EventStatusKey)
+    : "";
+
+  return { q, status };
+}
+
 /**
  * Daftar event untuk halaman katalog, lengkap dengan jumlah pendaftar
- * dan sisa kuota. Tidak memakai cache karena kuota harus selalu segar.
+ * dan sisa kuota. Mendukung pencarian judul/narasumber serta filter status.
+ * Tidak memakai cache karena kuota harus selalu segar.
  */
-export async function getEvents(): Promise<EventListItem[]> {
+export async function getEvents(
+  filters: EventFilters = {},
+): Promise<EventListItem[]> {
   await connection();
 
+  const { q, status } = filters;
+
   const events = await prisma.event.findMany({
+    where: {
+      ...(status ? { status } : {}),
+      ...(q
+        ? {
+            OR: [{ title: { contains: q } }, { speaker: { contains: q } }],
+          }
+        : {}),
+    },
     orderBy: [{ startsAt: "asc" }],
     include: {
       _count: {
