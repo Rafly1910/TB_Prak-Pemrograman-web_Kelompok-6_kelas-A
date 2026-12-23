@@ -1,14 +1,8 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import {
-  ArrowLeft,
-  CalendarClock,
-  MapPin,
-  Ticket,
-  User,
-  Users,
-} from "lucide-react";
+import { ArrowLeft, CalendarClock, MapPin, User, Users } from "lucide-react";
+import DaftarButton from "@/components/daftar-button";
 import EventStatusBadge from "@/components/event-status-badge";
 import QuotaBar from "@/components/quota-bar";
 import { Button } from "@/components/ui/button";
@@ -27,6 +21,8 @@ import {
   formatTanggalSingkat,
 } from "@/lib/format";
 import { getEventBySlug } from "@/lib/queries/event";
+import { getRegistrationForUser } from "@/lib/queries/registration";
+import { getCurrentUser } from "@/lib/session";
 
 type Params = Promise<{ slug: string }>;
 
@@ -34,6 +30,12 @@ async function EventDetail({ slug }: { slug: string }) {
   const event = await getEventBySlug(slug);
 
   if (!event) notFound();
+
+  const user = await getCurrentUser();
+  const pendaftaran = user
+    ? await getRegistrationForUser(user.id, event.id)
+    : null;
+  const sudahTerdaftar = Boolean(pendaftaran);
 
   const alasanTutup =
     event.status === "CANCELLED"
@@ -134,10 +136,13 @@ async function EventDetail({ slug }: { slug: string }) {
             </p>
           </CardContent>
           <CardFooter className="flex-col items-stretch gap-2">
-            <Button disabled={event.ditutup} className="w-full">
-              <Ticket data-icon="inline-start" />
-              Daftar Sekarang
-            </Button>
+            <DaftarButton
+              eventId={event.id}
+              slug={event.slug}
+              isLoggedIn={Boolean(user)}
+              sudahTerdaftar={sudahTerdaftar}
+              ditutup={event.ditutup}
+            />
             {alasanTutup ? (
               <p className="text-center text-xs text-muted-foreground">
                 {alasanTutup}
