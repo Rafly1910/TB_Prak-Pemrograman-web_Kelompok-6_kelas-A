@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Check, Copy, Ticket } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { formatJam, formatTanggalSingkat } from "@/lib/format";
@@ -80,17 +81,20 @@ export default function ETicket({
           </span>
         </div>
 
-        <div className="rounded-lg border border-dashed bg-muted/40 px-4 py-3">
-          <p className="text-xs text-muted-foreground">Kode tiket</p>
-          <div className="mt-1 flex items-center justify-between gap-2">
-            <code className="text-xl font-bold tracking-[0.18em] tabular-nums sm:text-2xl">
-              {ticketCode}
-            </code>
+        <div className="flex items-center gap-4 rounded-lg border border-dashed bg-muted/40 px-4 py-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <div>
+              <p className="text-xs text-muted-foreground">Kode tiket</p>
+              <code className="mt-1 block truncate text-xl font-bold tracking-[0.18em] tabular-nums sm:text-2xl">
+                {ticketCode}
+              </code>
+            </div>
             <Button
               type="button"
               size="sm"
               variant="outline"
               onClick={onCopy}
+              className="w-fit"
               aria-label="Salin kode tiket"
             >
               {copied ? (
@@ -100,6 +104,17 @@ export default function ETicket({
               )}
               {copied ? "Tersalin" : "Salin"}
             </Button>
+          </div>
+
+          <div className="shrink-0 rounded-md bg-white p-2 shadow-sm">
+            <QRCodeSVG
+              value={ticketCode}
+              size={compact ? 76 : 92}
+              level="M"
+              marginSize={0}
+              aria-label={`QR code tiket ${ticketCode}`}
+              title={`QR code tiket ${ticketCode}`}
+            />
           </div>
         </div>
 
@@ -133,7 +148,7 @@ export default function ETicket({
 
       {eventSlug ? (
         <div className="border-t bg-muted/30 px-5 py-2 text-center text-xs text-muted-foreground">
-          Tunjukkan kode ini di meja registrasi acara.
+          Tunjukkan QR code atau kode tiket ini di meja registrasi acara.
         </div>
       ) : null}
     </div>
