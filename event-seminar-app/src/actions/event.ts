@@ -3,11 +3,15 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
+import { generateTicketCode } from "@/lib/ticket";
 
 export type DaftarResult = {
   ok: boolean;
   message: string;
+  ticketCode?: string;
 };
+
+const MAX_TICKET_ATTEMPTS = 5;
 
 export async function daftarEvent(eventId: string): Promise<DaftarResult> {
   const user = await getCurrentUser();
@@ -24,7 +28,7 @@ export async function daftarEvent(eventId: string): Promise<DaftarResult> {
   }
 
   try {
-    await prisma.$transaction(async (tx) => {
+    const ticketCode = await prisma.$transaction(async (tx) => {
       const event = await tx.event.findUnique({
         where: { id: eventId },
         select: {
@@ -68,20 +72,35 @@ export async function daftarEvent(eventId: string): Promise<DaftarResult> {
         throw new Error("FULL");
       }
 
-      await tx.registration.create({
-        data: {
-          userId: user.id,
-          eventId: event.id,
-          status: "CONFIRMED",
-        },
-      });
+      // Kode tiket unik: ulangi bila terjadi tabrakan (P2002).
+      for (let attempt = 0; attempt < MAX_TICKET_ATTEMPTS; attempt += 1) {
+        const code = generateTicketCode();
+
+        try {
+          await tx.registration.create({
+            data: {
+              userId: user.id,
+              eventId: event.id,
+              ticketCode: code,
+              status: "CONFIRMED",
+            },
+          });
+          return code;
+        } catch (error) {
+          if (!isUniqueViolation(error)) throw error;
+        }
+      }
+
+      throw new Error("TICKET_CODE_EXHAUSTED");
     });
 
     revalidatePath("/events");
+    revalidatePath("/my-tickets");
 
     return {
       ok: true,
-      message: "Pendaftaran berhasil. Sampai jumpa di acara!",
+      message: "Pendaftaran berhasil. Tiket Anda sudah dibuat.",
+      ticketCode,
     };
   } catch (error) {
     const code = error instanceof Error ? error.message : "";
@@ -102,6 +121,11 @@ export async function daftarEvent(eventId: string): Promise<DaftarResult> {
         return { ok: false, message: "Anda sudah terdaftar di event ini." };
       case "FULL":
         return { ok: false, message: "Kuota event ini sudah penuh." };
+      case "TICKET_CODE_EXHAUSTED":
+        return {
+          ok: false,
+          message: "Gagal membuat kode tiket, silakan coba lagi.",
+        };
       default:
         // Tangani pelanggaran unique (P2002) dari balapan dua request.
         if (isUniqueViolation(error)) {

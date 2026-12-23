@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CalendarClock, MapPin, User, Users } from "lucide-react";
 import DaftarButton from "@/components/daftar-button";
+import ETicket from "@/components/e-ticket";
 import EventStatusBadge from "@/components/event-status-badge";
 import QuotaBar from "@/components/quota-bar";
 import { Button } from "@/components/ui/button";
@@ -110,46 +111,68 @@ async function EventDetail({ slug }: { slug: string }) {
           </CardContent>
         </Card>
 
-        <Card className="h-fit">
-          <CardHeader>
-            <CardTitle className="text-base">Pendaftaran</CardTitle>
-            <CardDescription>
-              Daftar sekarang untuk mengamankan kursi Anda.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <div className="flex items-baseline justify-between">
-              <span className="text-sm text-muted-foreground">Biaya</span>
-              <span className="text-lg font-semibold">
-                {formatRupiah(event.price)}
-              </span>
+        <div className="flex h-fit flex-col gap-4">
+          {pendaftaran ? (
+            <div className="flex flex-col gap-2">
+              <h2 className="text-base font-semibold">Tiket Anda</h2>
+              <ETicket
+                ticketCode={pendaftaran.ticketCode}
+                peserta={user?.name ?? "Peserta"}
+                eventTitle={event.title}
+                eventSlug={event.slug}
+                speaker={event.speaker}
+                location={event.location}
+                startsAt={event.startsAt}
+                endsAt={event.endsAt}
+                status={pendaftaran.status}
+              />
+              <Button variant="outline" size="sm" asChild>
+                <Link href="/my-tickets">Lihat semua tiket saya</Link>
+              </Button>
             </div>
+          ) : null}
 
-            <QuotaBar
-              terdaftar={event.terdaftar}
-              capacity={event.capacity}
-              sisaKuota={event.sisaKuota}
-            />
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Pendaftaran</CardTitle>
+              <CardDescription>
+                Daftar sekarang untuk mengamankan kursi Anda.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
+              <div className="flex items-baseline justify-between">
+                <span className="text-sm text-muted-foreground">Biaya</span>
+                <span className="text-lg font-semibold">
+                  {formatRupiah(event.price)}
+                </span>
+              </div>
 
-            <p className="text-xs text-muted-foreground">
-              Ditutup pada {formatTanggalSingkat(event.startsAt)}
-            </p>
-          </CardContent>
-          <CardFooter className="flex-col items-stretch gap-2">
-            <DaftarButton
-              eventId={event.id}
-              slug={event.slug}
-              isLoggedIn={Boolean(user)}
-              sudahTerdaftar={sudahTerdaftar}
-              ditutup={event.ditutup}
-            />
-            {alasanTutup ? (
-              <p className="text-center text-xs text-muted-foreground">
-                {alasanTutup}
+              <QuotaBar
+                terdaftar={event.terdaftar}
+                capacity={event.capacity}
+                sisaKuota={event.sisaKuota}
+              />
+
+              <p className="text-xs text-muted-foreground">
+                Ditutup pada {formatTanggalSingkat(event.startsAt)}
               </p>
-            ) : null}
-          </CardFooter>
-        </Card>
+            </CardContent>
+            <CardFooter className="flex-col items-stretch gap-2">
+              <DaftarButton
+                eventId={event.id}
+                slug={event.slug}
+                isLoggedIn={Boolean(user)}
+                sudahTerdaftar={sudahTerdaftar}
+                ditutup={event.ditutup}
+              />
+              {alasanTutup ? (
+                <p className="text-center text-xs text-muted-foreground">
+                  {alasanTutup}
+                </p>
+              ) : null}
+            </CardFooter>
+          </Card>
+        </div>
       </div>
     </div>
   );
@@ -177,17 +200,16 @@ function DetailSkeleton() {
   );
 }
 
-export default async function EventDetailPage({
-  params,
-}: {
-  params: Params;
-}) {
+async function EventDetailRoute({ params }: { params: Params }) {
   const { slug } = await params;
+  return <EventDetail slug={slug} />;
+}
 
+export default function EventDetailPage({ params }: { params: Params }) {
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
       <Suspense fallback={<DetailSkeleton />}>
-        <EventDetail slug={slug} />
+        <EventDetailRoute params={params} />
       </Suspense>
     </main>
   );

@@ -72,6 +72,7 @@ model Registration {
   id           String             @id @default(cuid())
   userId       String
   eventId      String
+  ticketCode   String             @unique @db.VarChar(32)
   status       RegistrationStatus @default(CONFIRMED)
   registeredAt DateTime           @default(now())
   attendedAt   DateTime?
