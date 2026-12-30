@@ -39,6 +39,7 @@ model User {
   role         Role           @default(PESERTA)
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
+  events       Event[]
   registrations Registration[]
 
   @@map("users")
@@ -57,12 +58,16 @@ model Event {
   capacity     Int
   price        Int            @default(0)
   status       EventStatus    @default(UPCOMING)
+  posterUrl    String?        @db.VarChar(255)
+  createdBy    String?
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
+  creator      User?          @relation(fields: [createdBy], references: [id], onDelete: SetNull)
   registrations Registration[]
 
   @@index([status])
   @@index([startsAt])
+  @@index([createdBy])
   @@map("events")
 }
 

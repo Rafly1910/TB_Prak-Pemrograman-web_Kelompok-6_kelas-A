@@ -35,15 +35,11 @@ export default function LoginPage() {
         </CardContent>
       </Card>
 
-      <Card size="sm">
-        <CardContent className="text-sm text-muted-foreground">
-          Akun demo hasil seed:
-          <br />
-          Peserta — <code>peserta@demo.com</code> / <code>peserta123</code>
-          <br />
-          Admin — <code>admin@demo.com</code> / <code>admin123</code>
-        </CardContent>
-      </Card>
+      {/*
+        Akun demo hasil seed:
+        Peserta — peserta@demo.com / peserta123
+        Admin   — admin@demo.com / admin123
+      */}
     </main>
   );
 }

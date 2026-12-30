@@ -4,9 +4,9 @@
 -- Cara termudah: cukup jalankan `npx prisma migrate dev`
 -- ============================================================
 
-CREATE DATABASE IF NOT EXISTS seminar_hub
+CREATE DATABASE IF NOT EXISTS db_event_seminar
   CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE seminar_hub;
+USE db_event_seminar;
 
 CREATE TABLE IF NOT EXISTS users (
   id            VARCHAR(191) NOT NULL,
@@ -33,23 +33,30 @@ CREATE TABLE IF NOT EXISTS events (
   price       INT NOT NULL DEFAULT 0,
   status      ENUM('UPCOMING', 'ONGOING', 'COMPLETED', 'CANCELLED')
               NOT NULL DEFAULT 'UPCOMING',
+  posterUrl   VARCHAR(255) NULL,
+  createdBy   VARCHAR(191) NULL,
   createdAt   DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   updatedAt   DATETIME(3) NOT NULL,
   PRIMARY KEY (id),
   UNIQUE KEY events_slug_key (slug),
   KEY events_status_idx (status),
-  KEY events_startsAt_idx (startsAt)
+  KEY events_startsAt_idx (startsAt),
+  KEY events_createdBy_idx (createdBy),
+  CONSTRAINT events_createdBy_fkey FOREIGN KEY (createdBy)
+    REFERENCES users (id) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS registrations (
   id           VARCHAR(191) NOT NULL,
   userId       VARCHAR(191) NOT NULL,
   eventId      VARCHAR(191) NOT NULL,
+  ticketCode   VARCHAR(32) NOT NULL,
   status       ENUM('CONFIRMED', 'CANCELLED', 'ATTENDED')
                NOT NULL DEFAULT 'CONFIRMED',
   registeredAt DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   attendedAt   DATETIME(3) NULL,
   PRIMARY KEY (id),
+  UNIQUE KEY registrations_ticketCode_key (ticketCode),
   UNIQUE KEY registrations_userId_eventId_key (userId, eventId),
   KEY registrations_eventId_idx (eventId),
   CONSTRAINT registrations_userId_fkey FOREIGN KEY (userId)

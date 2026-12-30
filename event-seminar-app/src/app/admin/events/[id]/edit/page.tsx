@@ -1,23 +1,34 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import { prisma } from "@/lib/prisma";
+import EventForm from "@/components/admin/EventForm";
 
 export default async function AdminEditEventPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await connection();
   const { id } = await params;
 
+  const event = await prisma.event.findUnique({ where: { id } });
+  if (!event) notFound();
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Edit Event</CardTitle>
-        <CardDescription>
-          Form edit event untuk ID <code>{id}</code> belum diimplementasikan.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="text-sm text-muted-foreground">
-        Data event saat ini diisi melalui <code>prisma/seed.ts</code>.
-      </CardContent>
-    </Card>
+    <EventForm
+      event={{
+        id: event.id,
+        title: event.title,
+        description: event.description,
+        speaker: event.speaker,
+        location: event.location,
+        startsAt: event.startsAt,
+        endsAt: event.endsAt,
+        capacity: event.capacity,
+        price: event.price,
+        status: event.status,
+        posterUrl: event.posterUrl,
+      }}
+    />
   );
 }

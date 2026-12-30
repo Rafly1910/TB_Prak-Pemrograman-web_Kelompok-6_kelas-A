@@ -1,9 +1,166 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { randomBytes } from "crypto";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/session";
+import { getCurrentUser, requireAdmin } from "@/lib/session";
 import { generateTicketCode } from "@/lib/ticket";
+import { slugify } from "@/lib/format";
+import { eventSchema, validatePoster } from "@/lib/validations/event";
+import { deletePoster, savePoster } from "@/lib/upload";
+
+export type EventState = {
+  message?: string;
+  errors?: Record<string, string[] | undefined>;
+};
+
+function parseEventForm(formData: FormData) {
+  const { poster, ...rest } = Object.fromEntries(formData);
+  return {
+    fields: rest,
+    poster: poster instanceof File ? poster : null,
+  };
+}
+
+async function generateUniqueSlug(title: string, excludeId?: string) {
+  const base = slugify(title) || "event";
+  const existing = await prisma.event.findUnique({
+    where: { slug: base },
+    select: { id: true },
+  });
+  if (!existing || existing.id === excludeId) return base;
+  return `${base}-${randomBytes(2).toString("hex")}`;
+}
+
+export async function createEvent(
+  _prev: EventState,
+  formData: FormData,
+): Promise<EventState> {
+  const admin = await requireAdmin();
+  const { fields, poster } = parseEventForm(formData);
+
+  const parsed = eventSchema.safeParse(fields);
+  const errors: Record<string, string[] | undefined> = parsed.success
+    ? {}
+    : parsed.error.flatten().fieldErrors;
+
+  if (parsed.success && parsed.data.startsAt.getTime() <= Date.now()) {
+    errors.startsAt = ["Tanggal event harus di masa depan"];
+  }
+
+  const posterError = validatePoster(poster);
+  if (posterError) {
+    errors.poster = [posterError];
+  }
+
+  if (Object.keys(errors).length > 0 || !parsed.success) {
+    return {
+      message: "Periksa kembali data event yang diisi.",
+      errors,
+    };
+  }
+
+  const slug = await generateUniqueSlug(parsed.data.title);
+  const posterUrl = poster && poster.size > 0 ? await savePoster(poster) : null;
+
+  await prisma.event.create({
+    data: {
+      ...parsed.data,
+      slug,
+      posterUrl,
+      createdBy: admin.id,
+    },
+  });
+
+  revalidatePath("/admin/dashboard");
+  revalidatePath("/events");
+  redirect("/admin/dashboard");
+}
+
+export async function updateEvent(
+  id: string,
+  _prev: EventState,
+  formData: FormData,
+): Promise<EventState> {
+  await requireAdmin();
+  const { fields, poster } = parseEventForm(formData);
+
+  const existing = await prisma.event.findUnique({
+    where: { id },
+    include: {
+      _count: {
+        select: { registrations: { where: { status: "CONFIRMED" } } },
+      },
+    },
+  });
+
+  if (!existing) {
+    return { message: "Event tidak ditemukan" };
+  }
+
+  const parsed = eventSchema.safeParse(fields);
+  const errors: Record<string, string[] | undefined> = parsed.success
+    ? {}
+    : parsed.error.flatten().fieldErrors;
+
+  if (parsed.success && parsed.data.capacity < existing._count.registrations) {
+    errors.capacity = [
+      `Kuota tidak boleh kurang dari jumlah pendaftar (${existing._count.registrations})`,
+    ];
+  }
+
+  const posterError = validatePoster(poster);
+  if (posterError) {
+    errors.poster = [posterError];
+  }
+
+  if (Object.keys(errors).length > 0 || !parsed.success) {
+    return {
+      message: "Periksa kembali data event yang diisi.",
+      errors,
+    };
+  }
+
+  let posterUrl = existing.posterUrl;
+  if (poster && poster.size > 0) {
+    posterUrl = await savePoster(poster);
+    await deletePoster(existing.posterUrl);
+  }
+
+  const slug =
+    parsed.data.title !== existing.title
+      ? await generateUniqueSlug(parsed.data.title, existing.id)
+      : existing.slug;
+
+  await prisma.event.update({
+    where: { id },
+    data: {
+      ...parsed.data,
+      slug,
+      posterUrl,
+    },
+  });
+
+  revalidatePath("/admin/dashboard");
+  revalidatePath("/events");
+  revalidatePath(`/events/${existing.slug}`);
+  revalidatePath(`/events/${slug}`);
+  redirect("/admin/dashboard");
+}
+
+export async function deleteEvent(id: string) {
+  await requireAdmin();
+  const event = await prisma.event.findUnique({ where: { id } });
+  if (!event) return { ok: false, message: "Event tidak ditemukan." };
+
+  await prisma.event.delete({ where: { id } });
+  await deletePoster(event.posterUrl);
+
+  revalidatePath("/admin/dashboard");
+  revalidatePath("/events");
+  return { ok: true, message: "Event berhasil dihapus." };
+}
 
 export type DaftarResult = {
   ok: boolean;
