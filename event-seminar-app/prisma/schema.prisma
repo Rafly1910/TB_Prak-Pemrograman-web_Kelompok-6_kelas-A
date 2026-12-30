@@ -1,8 +1,6 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+// Prisma schema — Seminar Hub
+// Database : MySQL (Laragon)
+// Jalankan : npx prisma migrate dev --name init
 
 generator client {
   provider = "prisma-client"
@@ -12,4 +10,76 @@ generator client {
 datasource db {
   provider = "mysql"
   url      = env("DATABASE_URL")
+}
+
+enum Role {
+  PESERTA
+  ADMIN
+}
+
+enum EventStatus {
+  UPCOMING
+  ONGOING
+  COMPLETED
+  CANCELLED
+}
+
+enum RegistrationStatus {
+  CONFIRMED
+  CANCELLED
+  ATTENDED
+}
+
+/// Akun pengguna aplikasi (peserta maupun admin).
+model User {
+  id           String         @id @default(cuid())
+  name         String         @db.VarChar(120)
+  email        String         @unique @db.VarChar(190)
+  passwordHash String         @db.VarChar(255)
+  role         Role           @default(PESERTA)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  registrations Registration[]
+
+  @@map("users")
+}
+
+/// Seminar/event yang ditawarkan kepada peserta.
+model Event {
+  id           String         @id @default(cuid())
+  slug         String         @unique @db.VarChar(190)
+  title        String         @db.VarChar(190)
+  description  String         @db.Text
+  speaker      String         @db.VarChar(120)
+  location     String         @db.VarChar(190)
+  startsAt     DateTime
+  endsAt       DateTime
+  capacity     Int
+  price        Int            @default(0)
+  status       EventStatus    @default(UPCOMING)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  registrations Registration[]
+
+  @@index([status])
+  @@index([startsAt])
+  @@map("events")
+}
+
+/// Pendaftaran peserta pada sebuah event. Satu peserta hanya boleh
+/// mendaftar satu kali untuk event yang sama (@@unique userId+eventId).
+model Registration {
+  id           String             @id @default(cuid())
+  userId       String
+  eventId      String
+  ticketCode   String             @unique @db.VarChar(32)
+  status       RegistrationStatus @default(CONFIRMED)
+  registeredAt DateTime           @default(now())
+  attendedAt   DateTime?
+  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event        Event              @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, eventId])
+  @@index([eventId])
+  @@map("registrations")
 }
