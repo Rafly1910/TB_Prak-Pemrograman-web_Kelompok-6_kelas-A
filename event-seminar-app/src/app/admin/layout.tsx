@@ -1,9 +1,14 @@
+
 import { Suspense } from "react";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/session";
 import LogoutButton from "@/components/auth/LogoutButton";
 
-async function AdminGuard({ children }: { children: React.ReactNode }) {
+async function AdminGuard({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   await requireAdmin();
   return <>{children}</>;
 }
@@ -23,12 +28,28 @@ export default function AdminLayout({
           >
             Dashboard
           </Link>
+
+          <Link
+            href="/admin/check-in"
+            className="rounded-md px-2.5 py-1.5 font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            Check-in
+          </Link>
+
+          <Link
+            href="/admin/attendance"
+            className="rounded-md px-2.5 py-1.5 font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            Laporan Kehadiran
+          </Link>
+
           <Link
             href="/admin/events/new"
             className="rounded-md px-2.5 py-1.5 font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             Tambah Event
           </Link>
+
           <Link
             href="/events"
             className="rounded-md px-2.5 py-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -36,12 +57,16 @@ export default function AdminLayout({
             Lihat Katalog
           </Link>
         </nav>
+
         <LogoutButton variant="outline" />
       </div>
+
       <div className="flex flex-1 flex-col">
         <Suspense
           fallback={
-            <p className="text-sm text-muted-foreground">Memeriksa akses…</p>
+            <p className="text-sm text-muted-foreground">
+              Memeriksa akses…
+            </p>
           }
         >
           <AdminGuard>{children}</AdminGuard>
